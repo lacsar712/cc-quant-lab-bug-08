@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date
 
 from app.db import rows_to_list
+from services import 回测 as bt_svc
 
 
 def list_daily_pnl(conn, limit: int = 60) -> list[dict]:
@@ -51,6 +52,44 @@ def generate_daily_settlement(conn, trade_day: str | None = None) -> dict:
         )
     row = conn.execute("SELECT * FROM 盈亏日结 WHERE 交易日=?", (day,)).fetchone()
     return {k: row[k] for k in row.keys()}
+
+
+def equity_alignment(conn, batch_id: int) -> dict:
+    """盈亏层影子对账：核对批详情末根权益点是否真实联查。
+
+    漏联查（末根缺失或与批次结束资金脱节）必须显式报红，
+    禁止把漏查影误标成曲线齐绿（假绿）。
+    """
+    batch = conn.execute(
+        "SELECT id, 结束资金 FROM 回测批次 WHERE id=?", (batch_id,)
+    ).fetchone()
+    last_eq = bt_svc.last_equity_point(conn, batch_id)
+    if batch is None:
+        return {
+            "batch_id": batch_id,
+            "漏末根": True,
+            "假绿": True,
+            "状态": "待核红",
+            "末根净值": None,
+        }
+    end_cap = batch["结束资金"]
+    missing = last_eq is None or end_cap is None or round(float(last_eq["净值"]), 2) != round(float(end_cap), 2)
+    if missing:
+        return {
+            "batch_id": batch_id,
+            "漏末根": True,
+            "假绿": True,
+            "状态": "漏末根红",
+            "末根净值": None if last_eq is None else last_eq["净值"],
+        }
+    return {
+        "batch_id": batch_id,
+        "漏末根": False,
+        "假绿": False,
+        "状态": "齐绿",
+        "末根净值": last_eq["净值"],
+        "末根时间": last_eq["时间"],
+    }
 
 
 def pnl_overview(conn) -> dict:

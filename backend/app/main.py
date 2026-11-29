@@ -266,6 +266,18 @@ async def api_batch_equity(bid: int):
         return jsonify({"points": bt_svc.batch_equity_curve(conn, bid)})
 
 
+@app.get("/api/backtest/batches/<int:bid>")
+async def api_batch_detail(bid: int):
+    gate = _auth_json()
+    if gate:
+        return gate
+    with get_db() as conn:
+        detail = bt_svc.batch_detail(conn, bid)
+    if detail is None:
+        return jsonify({"detail": "批次不存在"}), 404
+    return jsonify(detail)
+
+
 @app.get("/api/sim/positions")
 async def api_positions():
     gate = _auth_json()
@@ -401,3 +413,55 @@ async def api_btdet_action():
     from services import btdet as _m
     body = await request.get_json(force=True, silent=True) or {}
     return jsonify(_m.commit_action(body))
+
+
+@app.post("/api/btdet/dualwrite")
+async def api_btdet_dualwrite():
+    gate = _auth_json()
+    if gate:
+        return gate
+    from services import btdet as _m
+    body = await request.get_json(force=True, silent=True) or {}
+    bid = body.get("batch_id")
+    if bid is None:
+        return jsonify({"ok": False, "error": "缺少字段 batch_id"}), 400
+    with get_db() as conn:
+        out = _m.dual_write(conn, int(bid), str(body.get("note", "")))
+        conn.commit()
+    if not out.get("ok"):
+        return jsonify(out), 400
+    return jsonify(out)
+
+
+@app.post("/api/btdet/cutover")
+async def api_btdet_cutover():
+    gate = _auth_json()
+    if gate:
+        return gate
+    from services import btdet as _m
+    body = await request.get_json(force=True, silent=True) or {}
+    bid = body.get("batch_id")
+    if bid is None:
+        return jsonify({"ok": False, "error": "缺少字段 batch_id"}), 400
+    with get_db() as conn:
+        out = _m.cutover(conn, int(bid), str(body.get("note", "")))
+        conn.commit()
+    if not out.get("ok"):
+        return jsonify(out), 400
+    return jsonify(out)
+
+
+@app.post("/api/btdet/refresh")
+async def api_btdet_refresh():
+    gate = _auth_json()
+    if gate:
+        return gate
+    from services import btdet as _m
+    body = await request.get_json(force=True, silent=True) or {}
+    lane = str(body.get("lane", _m.OLD_TRACK))
+    bid = body.get("batch_id")
+    with get_db() as conn:
+        guard = _m.stale_refresh(conn, lane, int(bid) if bid is not None else None)
+    if guard.get("rejected"):
+        return jsonify(guard), 409
+    return jsonify(guard)

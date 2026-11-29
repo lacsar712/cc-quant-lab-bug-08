@@ -12,13 +12,18 @@ def lab_overview(conn) -> dict:
     open_alerts = conn.execute(
         "SELECT COUNT(*) c FROM 风控告警 WHERE 已处置=0"
     ).fetchone()["c"]
+    # 灯随真相：不再硬编码假绿，读取真实联查轨态
+    from services import btdet as btdet_svc
+
+    chip_state = btdet_svc.dashboard(conn)
     return {
         "lab": Config.LAB_NAME,
         "product": Config.PRODUCT,
         "offline": True,
         "counts": counts,
         "open_alerts": open_alerts,
-        "btdet_chip": "假绿",
+        "btdet_chip": chip_state["truth"],
+        "btdet_aligned": chip_state["aligned"],
         "main_chain": [
             "装载品种与K线样本",
             "登记策略参数匣",

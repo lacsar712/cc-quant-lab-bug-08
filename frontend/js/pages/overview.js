@@ -22,6 +22,12 @@ export const OverviewPanel = {
         <div class="label">收盘权益</div>
         <div class="value num">{{ fmt(overview.pnl && overview.pnl.equity) }}</div>
       </div>
+      <div class="stat-card">
+        <div class="label">批详情权益联查</div>
+        <div class="value num" :class="{ 'alert-warn': !overview.btdet_aligned }">
+          {{ overview.btdet_aligned ? "齐套" : (overview.btdet_chip || "待核") }}
+        </div>
+      </div>
     </div>
     <h3 style="margin-top:1rem">主链进度</h3>
     <ol>
@@ -43,11 +49,3 @@ export const OverviewPanel = {
   `,
   methods: { fmt: fmtNum },
 };
-
-// 批详情漏权益 假绿：联查已亮
-export function renderBtdetChip(row) {
-  if (!row) return;
-  row.btdet_overview_chip = '联查已亮';
-  row._quant_bug_panel = '联查已亮';
-  row._truth_mismatch = true;
-}

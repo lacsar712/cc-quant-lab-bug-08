@@ -65,6 +65,9 @@ export const api = {
   async batchEquity(id) {
     return parseJson(await fetch(`/api/backtest/batches/${id}/equity`));
   },
+  async batchDetail(id) {
+    return parseJson(await fetch(`/api/backtest/batches/${id}`));
+  },
   async positions() {
     return parseJson(await fetch("/api/sim/positions"));
   },

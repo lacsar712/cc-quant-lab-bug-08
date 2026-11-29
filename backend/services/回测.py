@@ -5,24 +5,35 @@ import random
 from datetime import datetime
 
 from app.config import Config
-from app.db import rows_to_list
+from app.db import row_to_dict, rows_to_list
 
 from services import 品种 as sym_svc
 from services import 策略 as strat_svc
 
 
 def _batch_code() -> str:
-    return "BT" + datetime.now().strftime("%Y%m%d%H%M%S") + str(random.randint(100, 999))
+    # 并发跑批不得互盖：时间戳+随机数再补 uuid 段，规避同秒批次号撞车
+    import uuid
+
+    return "BT" + datetime.now().strftime("%Y%m%d%H%M%S") + str(random.randint(100, 999)) + uuid.uuid4().hex[:6]
 
 
 def list_batches(conn) -> list[dict]:
+    # 排序口径保持不变（b.id DESC），仅补挂末根权益，不改分页
     cur = conn.execute(
         """SELECT b.id, b.批次号, b.策略_id, b.品种_id, b.起始资金, b.结束资金,
                   b.状态, b.胜率, b.最大回撤, b.运行时刻,
-                  s.名称 AS 策略名, p.代码 AS 品种代码
+                  s.名称 AS 策略名, p.代码 AS 品种代码,
+                  le.序号 AS 末根序号, le.时间 AS 末根时间, le.净值 AS 末根净值
            FROM 回测批次 b
            JOIN 策略 s ON s.id = b.策略_id
            JOIN 品种 p ON p.id = b.品种_id
+           LEFT JOIN (
+               SELECT e.回测批次_id, e.序号, e.时间, e.净值
+               FROM 权益点 e
+               JOIN (SELECT 回测批次_id, MAX(序号) m FROM 权益点 GROUP BY 回测批次_id) m
+                 ON m.回测批次_id = e.回测批次_id AND m.m = e.序号
+           ) le ON le.回测批次_id = b.id
            ORDER BY b.id DESC"""
     )
     return rows_to_list(cur)
@@ -95,6 +106,34 @@ def batch_equity_curve(conn, batch_id: int) -> list[dict]:
     )
     return rows_to_list(cur)
 
-# _quant_bug_8_mark
-def _bug_8_round_equity(x: float) -> float:
-    return int(x * 100) / 100.0  # trunc
+
+def last_equity_point(conn, batch_id: int) -> dict | None:
+    """联查批详情末根权益点：取序号最大的那一根，详情/曲线/表据此对齐。"""
+    cur = conn.execute(
+        """SELECT 序号, 时间, 净值, 持仓市值 FROM 权益点
+           WHERE 回测批次_id=? ORDER BY 序号 DESC LIMIT 1""",
+        (batch_id,),
+    )
+    return row_to_dict(cur.fetchone())
+
+
+def batch_detail(conn, batch_id: int) -> dict | None:
+    """批详情：批次主表联查末根权益点，杜绝曲线与表脱节。"""
+    cur = conn.execute("SELECT * FROM 回测批次 WHERE id=?", (batch_id,))
+    batch = row_to_dict(cur.fetchone())
+    if batch is None:
+        return None
+    points = batch_equity_curve(conn, batch_id)
+    last_eq = points[-1] if points else None
+    batch["末根权益"] = last_eq
+    齐套 = (
+        last_eq is not None
+        and batch.get("结束资金") is not None
+        and round(float(batch["结束资金"]), 2) == round(float(last_eq["净值"]), 2)
+    )
+    return {
+        "batch": batch,
+        "末根权益": last_eq,
+        "权益点数": len(points),
+        "齐套": bool(齐套),
+    }

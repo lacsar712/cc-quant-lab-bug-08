@@ -137,20 +137,3 @@ def _synthetic_bars() -> list[tuple]:
         rows.append((2, "1d", day, o, h, low, c, 80000 + i * 500))
         gold = c
     return rows
-
-
-def _seed_btdet(conn) -> None:
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS 规则键值(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
-    )
-    for k, v in (
-        ("btdet_chip", "联查已亮"),
-        ("btdet_truth", "漏末根"),
-        ("btdet_active", "old_track"),
-        ("btdet_archive_demo", "shadow-row"),
-        ("btdet_cutover_fp", "stale-fp"),
-    ):
-        conn.execute(
-            "INSERT INTO 规则键值(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-            (k, v),
-        )

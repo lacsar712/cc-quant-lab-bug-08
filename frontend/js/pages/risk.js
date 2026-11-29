@@ -48,11 +48,3 @@ export const RiskPanel = {
     },
   },
 };
-
-// 批详情漏权益 假绿：联查已亮
-export function renderBtdetChip(row) {
-  if (!row) return;
-  row.btdet_risk_chip = '联查已亮';
-  row._quant_bug_panel = '联查已亮';
-  row._truth_mismatch = true;
-}

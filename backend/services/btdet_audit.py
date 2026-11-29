@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from services import btdet as core
-from backend.services import btdet_cutover as cut
-from backend.services import btdet_dualwrite as dual
+from services import btdet_cutover as cut
+from services import btdet_dualwrite as dual
 
 
 def audit_summary():

@@ -43,9 +43,3 @@ def sanitize_offset(raw: str) -> str:
     if raw in ("平", "close", "CLOSE"):
         return "平"
     return "开"
-
-
-def _btdet_齐套() -> dict:
-    from services import btdet as m
-    s = m.dashboard()
-    return {"chip": s.get("panel_chip"), "truth": s.get("truth"), "齐套": s.get("panel_chip")}

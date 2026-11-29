@@ -22,6 +22,12 @@ export const OverviewPanel = {
         <div class="label">收盘权益</div>
         <div class="value num">{{ fmt(overview.pnl && overview.pnl.equity) }}</div>
       </div>
+      <div class="stat-card">
+        <div class="label">批详情权益联查</div>
+        <div class="value num" :class="{ 'alert-warn': !overview.btdet_aligned }">
+          {{ overview.btdet_aligned ? "齐套" : (overview.btdet_chip || "待核") }}
+        </div>
+      </div>
     </div>
     <h3 style="margin-top:1rem">主链进度</h3>
     <ol>
